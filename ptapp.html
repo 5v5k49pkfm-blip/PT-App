@@ -1,0 +1,2181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Charlie Flight PT Program</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tailwind Config for Dark Mode -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React & ReactDOM via Import Map for Browser -->
+    <script type="importmap">
+        {
+            "imports": {
+                "react": "https://esm.sh/react@18.2.0",
+                "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+                "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+            }
+        }
+    </script>
+    
+    <!-- Babel for JSX compilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body { margin: 0; padding: 0; background-color: #f8fafc; }
+        .dark body { background-color: #0f172a; }
+        /* Hide scrollbar for clean UI */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { Dumbbell, Users, Calculator, CheckCircle, Clock, Activity, Shield, UserPlus, Trash2, Repeat, BookOpen, ChevronDown, ChevronUp, Save, RotateCcw, Play, Pause, RefreshCw, Plus, X, Moon, Sun, Share2, Copy, Sparkles, Loader, List, ScrollText, Calendar as CalendarIcon, Settings, Download, Upload, Key } from 'lucide-react';
+
+        // --- DATA & CONFIGURATION ---
+
+        const INITIAL_EXERCISE_DATABASE = {
+          "Legs": [
+            "Air Squats", "DB Goblet Squats", "DB Front Squats", "Barbell Squats", 
+            "Lunges", "Walking Lunges", "Reverse Lunges", "Lateral Lunges",
+            "Step-Ups", "Bulgarian Split Squats", "Jump Squats", "Box Jumps", "Pistol Squats"
+          ],
+          "Push (Chest/Shoulders/Tri)": [
+            "Standard Push-ups", "Wide Grip Push-ups", "Diamond Push-ups", "Hand-Release Push-ups", 
+            "DB Overhead Press", "DB Bench Press", "Incline DB Press", "Floor Press",
+            "Tricep Dips", "Tricep Overhead Extension", "Pike Push-ups", "Arnold Press"
+          ],
+          "Pull (Back/Bicep)": [
+            "DB Single-Arm Rows", "Bent Over Rows", "Renegade Rows", 
+            "Pull-ups", "Chin-ups", "Inverted Rows", "Face Pulls", 
+            "DB Hammer Curls", "DB Bicep Curls", "KB High Pulls"
+          ],
+          "Hinge (Hamstring/Glute)": [
+            "DB/KB Romanian Deadlifts", "Deadlifts", "KB Swings", "Single-Leg RDL", 
+            "Glute Bridges", "Hip Thrusts", "Good Mornings", "Superman Holds"
+          ],
+          "Core": [
+            "Plank Hold", "Side Planks", "Sit-ups", "Crunches", "Bicycle Crunches", 
+            "Flutter Kicks", "Leg Tucks", "Russian Twists", "V-Ups", 
+            "Dead Bugs", "Mountain Climbers", "Hollow Body Rocks", "Leg Throws"
+          ],
+          "Cardio / Full Body": [
+            "Burpees", "8-Count Body Builders", "Man-Makers", "DB Thrusters", "Wall Balls", 
+            "Farmers Carry", "Suitcase Carry", "Overhead Carry", 
+            "Shuttle Runs", "200m Run", "400m Run", "800m Run", "1.5 Mile Run", "Jumping Jacks"
+          ]
+        };
+
+        const INITIAL_SQUAD = [
+          { id: 1, name: "Amn Snuffy", status: "active", notes: "", history: [] },
+          { id: 2, name: "Amn Jones", status: "active", notes: "", history: [] },
+          { id: 3, name: "A1C Smith", status: "profile", notes: "No running (knee)", history: [] },
+          { id: 4, name: "SrA Miller", status: "active", notes: "", history: [] },
+          { id: 5, name: "SSgt Doe", status: "active", notes: "PTL", history: [] },
+        ];
+
+        const MOBILITY_LIBRARY = {
+          dynamic: [
+            { 
+                name: "Arm Circles", 
+                desc: "Large circles forward and backward.",
+                steps: ["Stand with feet shoulder-width apart.", "Extend arms out to the sides.", "Rotate arms forward in large circles for 15s.", "Reverse direction for 15s."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Arm+Circles"
+            },
+            { 
+                name: "Seal Jacks", 
+                desc: "Jumping jacks but arms open/close in front.",
+                steps: ["Start with feet together, arms forward.", "Jump feet out while opening arms wide.", "Jump feet back together while clapping hands in front.", "Repeat rhythmically."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Seal+Jacks"
+            },
+            { 
+                name: "Inchworms", 
+                desc: "Walk hands out to plank, then feet to hands.",
+                steps: ["Stand tall, hinge at hips to touch floor.", "Walk hands out to high plank position.", "Hold briefly, then walk feet towards hands.", "Stand up and repeat."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Inchworms"
+            },
+            { 
+                name: "Thoracic Rotations", 
+                desc: "In lunge, rotate chest open to sky.",
+                steps: ["Start in a deep lunge, back knee off ground.", "Place opposite hand on the floor.", "Rotate same-side arm up to the sky.", "Look at your top hand. Switch sides."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Thoracic+Rotations"
+            },
+            { 
+                name: "Bodyweight Squats", 
+                desc: "Full depth squats to warm up hips.",
+                steps: ["Feet shoulder-width apart.", "Send hips back and down.", "Keep chest up and knees out.", "Stand back up to full extension."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Bodyweight+Squats"
+            },
+            { 
+                name: "High Knees", 
+                desc: "Run in place driving knees to chest.",
+                steps: ["Run in place.", "Drive knees up to waist height.", "Pump arms vigorously.", "Stay on balls of feet."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=High+Knees"
+            },
+            { 
+                name: "Butt Kicks", 
+                desc: "Run in place bringing heels to glutes.",
+                steps: ["Run in place.", "Bring heels up to touch glutes.", "Keep knees pointing down.", "Maintain upright posture."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Butt+Kicks"
+            },
+            { 
+                name: "Leg Swings", 
+                desc: "Swing leg forward/back and side-to-side.",
+                steps: ["Hold onto a wall or partner.", "Swing inside leg forward and backward.", "Switch to side-to-side swings.", "Repeat on other leg."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Leg+Swings"
+            },
+            { 
+                name: "World's Greatest Stretch", 
+                desc: "Lunge forward, elbow to instep, rotate up.",
+                steps: ["Step into deep lunge.", "Bring same-side elbow to instep.", "Rotate arm to sky.", "Straighten front leg to stretch hamstring.", "Switch sides."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Worlds+Greatest"
+            },
+            { 
+                name: "Gate Openers", 
+                desc: "Lift knee and rotate hip outward.",
+                steps: ["Lift one knee to waist height.", "Rotate knee outward to open hip.", "Place foot down.", "Alternate legs while walking forward."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Gate+Openers"
+            },
+            { 
+                name: "Toy Soldiers", 
+                desc: "Kick leg up to opposite hand.",
+                steps: ["Walk forward kicking one leg straight up.", "Reach opposite arm to touch toe.", "Keep chest tall and leg straight.", "Alternate sides."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Toy+Soldiers"
+            },
+            { 
+                name: "Pogo Hops", 
+                desc: "Small bounces on balls of feet.",
+                steps: ["Stand with legs straight.", "Bounce using only ankles/calves.", "Minimize knee bending.", "Keep ground contact time short."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Pogo+Hops"
+            },
+            { 
+                name: "Carioca", 
+                desc: "Lateral movement crossing feet.",
+                steps: ["Move laterally.", "Cross trailing leg in front.", "Step out.", "Cross trailing leg behind.", "Rotate hips while keeping shoulders square."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Carioca"
+            },
+            { 
+                name: "Frankenstein Walks", 
+                desc: "Walking leg kicks.",
+                steps: ["Arms extended in front like a zombie.", "Kick leg up to touch hands.", "Keep back straight.", "Alternate legs."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Frankensteins"
+            },
+            { 
+                name: "Ankle Rolls", 
+                desc: "Rotate ankles in circles.",
+                steps: ["Place toe on ground.", "Rotate ankle in circles.", "Switch directions.", "Switch feet."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Ankle+Rolls"
+            }
+          ],
+          static: [
+            { 
+                name: "Chest Stretch", 
+                desc: "Clasp hands behind back or use door.",
+                steps: ["Clasp hands behind back.", "Straighten arms and lift slightly.", "Push chest forward.", "Hold and breathe."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Chest+Stretch"
+            },
+            { 
+                name: "Overhead Tricep", 
+                desc: "Reach hand down spine, pull elbow.",
+                steps: ["Reach one arm overhead and down spine.", "Grab elbow with opposite hand.", "Gently pull elbow towards head.", "Switch arms."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Tricep+Stretch"
+            },
+            { 
+                name: "Child's Pose", 
+                desc: "Kneel, sit back on heels, reach forward.",
+                steps: ["Kneel on floor, toes together, knees wide.", "Sit back onto heels.", "Reach arms forward on floor.", "Rest forehead on ground."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Childs+Pose"
+            },
+            { 
+                name: "Cobra Stretch", 
+                desc: "Lie prone, push chest up, hips down.",
+                steps: ["Lie on stomach, hands under shoulders.", "Push through hands to lift chest.", "Keep hips on ground.", "Look forward or slightly up."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Cobra+Stretch"
+            },
+            { 
+                name: "Hamstring Stretch", 
+                desc: "Reach for toes while standing/seated.",
+                steps: ["Stand or sit with legs straight.", "Hinge at hips to reach for toes.", "Keep back relatively flat.", "Hold gently."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Hamstring+Stretch"
+            },
+            { 
+                name: "Quad Stretch", 
+                desc: "Stand on one leg, pull foot to glute.",
+                steps: ["Stand on one leg (hold wall for balance).", "Grab opposite foot.", "Pull heel to glute.", "Keep knees together and hips forward."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Quad+Stretch"
+            },
+            { 
+                name: "Butterfly Stretch", 
+                desc: "Seated, feet together, push knees down.",
+                steps: ["Sit with soles of feet touching.", "Hold feet with hands.", "Use elbows to gently press knees down.", "Keep spine tall."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Butterfly+Stretch"
+            },
+            { 
+                name: "Figure-4 Stretch", 
+                desc: "Lie on back, cross ankle over knee.",
+                steps: ["Lie on back, knees bent.", "Cross right ankle over left knee.", "Grab back of left thigh and pull towards you.", "Switch sides."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Figure-4"
+            },
+            { 
+                name: "Pigeon Pose", 
+                desc: "One leg bent front, other straight back.",
+                steps: ["Start in plank.", "Bring right knee forward behind right wrist.", "Extend left leg straight back.", "Lower hips towards floor."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Pigeon+Pose"
+            },
+            { 
+                name: "Calf Stretch", 
+                desc: "Push against wall with back leg straight.",
+                steps: ["Face a wall, hands on wall.", "Step one foot back, keeping it straight.", "Press back heel into ground.", "Switch legs."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Calf+Stretch"
+            },
+            { 
+                name: "Downward Dog", 
+                desc: "Inverted V shape.",
+                steps: ["Start in plank.", "Push hips high to sky.", "Press heels towards floor.", "Press chest towards thighs."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Downward+Dog"
+            },
+            { 
+                name: "Hip Flexor Lunge", 
+                desc: "Deep lunge, push hips forward.",
+                steps: ["Kneel on one knee.", "Step other foot forward.", "Push hips forward while keeping chest up.", "Squeeze glute of kneeling leg."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Hip+Flexor"
+            },
+            { 
+                name: "Seated Spinal Twist", 
+                desc: "Seated, rotate torso to side.",
+                steps: ["Sit with legs extended.", "Cross right foot over left knee.", "Twist torso to right, using left arm on right knee.", "Look over right shoulder."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Spinal+Twist"
+            },
+            { 
+                name: "Happy Baby Pose", 
+                desc: "Lie on back, hold feet, knees wide.",
+                steps: ["Lie on back.", "Lift legs and grab outsides of feet.", "Pull knees towards armpits.", "Rock gently side to side."],
+                image: "https://placehold.co/600x400/e2e8f0/1e293b?text=Happy+Baby"
+            }
+          ]
+        };
+
+        const DEFAULT_PLAN = {
+          1: {
+            title: "Block 1: Foundation I",
+            focus: "Establishing aerobic base and movement standards.",
+            days: {
+              Monday: {
+                type: "Strength Circuit",
+                interstitial: "Jog 200m (1/2 Lap)",
+                warmup: ["Arm Circles", "Seal Jacks", "Inchworms", "Thoracic Rotations", "Bodyweight Squats"],
+                main: [
+                  { name: "DB Goblet Squats", sets: "4", reps: "12", rest: "None", notes: "Focus on depth." },
+                  { name: "DB Overhead Press", sets: "4", reps: "10", rest: "None" },
+                  { name: "DB/KB Romanian Deadlifts", sets: "3", reps: "12", rest: "None" },
+                  { name: "Standard Push-ups", sets: "4", reps: "15", rest: "None" },
+                  { name: "DB Single-Arm Rows", sets: "3", reps: "10/arm", rest: "None" },
+                  { name: "Plank Hold", sets: "3", reps: "45 sec", rest: "60s" }
+                ],
+                cooldown: ["Chest Stretch", "Overhead Tricep", "Child's Pose", "Cobra Stretch", "Calf Stretch"]
+              },
+              Tuesday: {
+                type: "Cardio - Base",
+                interstitial: null,
+                warmup: ["High Knees", "Butt Kicks", "Leg Swings", "Gate Openers", "Toy Soldiers"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "20-25 mins", rest: "N/A", notes: "Conversation pace. Keep HR moderate." }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Calf Stretch", "Butterfly Stretch", "Figure-4 Stretch"]
+              },
+              Wednesday: {
+                type: "Functional - Carries",
+                interstitial: "Farmers Carry 25m",
+                warmup: ["Jumping Jacks", "Gate Openers", "World's Greatest Stretch", "Good Mornings", "Lateral Lunges"],
+                main: [
+                  { name: "KB Swings", sets: "4", reps: "15", rest: "None" },
+                  { name: "Walking Lunges", sets: "4", reps: "20m", rest: "None" },
+                  { name: "Russian Twists", sets: "3", reps: "20", rest: "None" },
+                  { name: "Mountain Climbers", sets: "4", reps: "30 sec", rest: "None" },
+                  { name: "Standard Push-ups", sets: "4", reps: "15", rest: "None" },
+                  { name: "Burpees", sets: "3", reps: "10", rest: "60s" }
+                ],
+                cooldown: ["Pigeon Pose", "Seated Spinal Twist", "Hip Flexor Lunge", "Downward Dog", "Cobra Stretch"]
+              },
+              Thursday: {
+                type: "Agility Circuit",
+                interstitial: "Jumping Jacks x 20",
+                warmup: ["Pogo Hops", "Carioca", "High Knees", "Frankenstein Walks", "Ankle Rolls"],
+                main: [
+                  { name: "Shuttle Runs", sets: "5", reps: "25m x 4", rest: "None" },
+                  { name: "Lateral Lunges", sets: "4", reps: "20 total", rest: "None" },
+                  { name: "Plank Hold", sets: "3", reps: "30 secs", rest: "None" },
+                  { name: "Single-Leg RDL", sets: "3", reps: "10/leg", rest: "None" },
+                  { name: "Dead Bugs", sets: "3", reps: "20 reps", rest: "None" },
+                  { name: "Box Jumps", sets: "3", reps: "30 secs", rest: "60s" }
+                ],
+                cooldown: ["Butterfly Stretch", "Pigeon Pose", "Calf Stretch", "Happy Baby Pose", "Child's Pose"]
+              },
+              Friday: {
+                type: "Speed Work",
+                interstitial: null,
+                warmup: ["High Knees", "Butt Kicks", "Walking Lunges", "Toy Soldiers", "Leg Swings"],
+                main: [
+                  { name: "Standard Push-ups", sets: "4", reps: "20", rest: "60s", notes: "Strict form." },
+                  { name: "Sit-ups", sets: "4", reps: "25", rest: "60s", notes: "Consistent pace." },
+                  { name: "200m Run", sets: "6", reps: "Sprint", rest: "2 min walk" }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Seated Spinal Twist", "Quad Stretch", "Calf Stretch"]
+              }
+            }
+          },
+          2: {
+            title: "Block 1: Foundation II",
+            focus: "Increasing volume. Same movements, higher reps.",
+            days: {
+              Monday: {
+                type: "Strength Circuit",
+                interstitial: "Jog 200m (1/2 Lap)",
+                warmup: ["Arm Circles", "Seal Jacks", "Inchworms", "Thoracic Rotations", "Bodyweight Squats"],
+                main: [
+                  { name: "DB Goblet Squats", sets: "4", reps: "15", rest: "None", notes: "Increased reps." },
+                  { name: "DB Overhead Press", sets: "4", reps: "12", rest: "None" },
+                  { name: "DB/KB Romanian Deadlifts", sets: "3", reps: "15", rest: "None" },
+                  { name: "Standard Push-ups", sets: "4", reps: "20", rest: "None" },
+                  { name: "DB Single-Arm Rows", sets: "3", reps: "12/arm", rest: "None" },
+                  { name: "Plank Hold", sets: "3", reps: "60 sec", rest: "60s" }
+                ],
+                cooldown: ["Chest Stretch", "Overhead Tricep", "Child's Pose", "Cobra Stretch", "Calf Stretch"]
+              },
+              Tuesday: {
+                type: "Cardio - Base +",
+                interstitial: null,
+                warmup: ["High Knees", "Butt Kicks", "Leg Swings", "Gate Openers", "Toy Soldiers"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "30 mins", rest: "N/A", notes: "Extend duration." }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Calf Stretch", "Butterfly Stretch", "Figure-4 Stretch"]
+              },
+              Wednesday: {
+                type: "Functional - Carries",
+                interstitial: "Farmers Carry 40m",
+                warmup: ["Jumping Jacks", "Gate Openers", "World's Greatest Stretch", "Good Mornings", "Lateral Lunges"],
+                main: [
+                  { name: "KB Swings", sets: "4", reps: "20", rest: "None" },
+                  { name: "Walking Lunges", sets: "4", reps: "30m", rest: "None" },
+                  { name: "Russian Twists", sets: "3", reps: "25", rest: "None" },
+                  { name: "Mountain Climbers", sets: "4", reps: "45 sec", rest: "None" },
+                  { name: "Standard Push-ups", sets: "4", reps: "20", rest: "None" },
+                  { name: "Burpees", sets: "3", reps: "12", rest: "60s" }
+                ],
+                cooldown: ["Pigeon Pose", "Seated Spinal Twist", "Hip Flexor Lunge", "Downward Dog", "Cobra Stretch"]
+              },
+              Thursday: {
+                type: "Agility Circuit",
+                interstitial: "Jumping Jacks x 30",
+                warmup: ["Pogo Hops", "Carioca", "High Knees", "Frankenstein Walks", "Ankle Rolls"],
+                main: [
+                  { name: "Shuttle Runs", sets: "6", reps: "25m x 4", rest: "None" },
+                  { name: "Lateral Lunges", sets: "4", reps: "25 total", rest: "None" },
+                  { name: "Plank Hold", sets: "3", reps: "45 secs", rest: "None" },
+                  { name: "Single-Leg RDL", sets: "3", reps: "12/leg", rest: "None" },
+                  { name: "Dead Bugs", sets: "3", reps: "20 reps", rest: "None" },
+                  { name: "Box Jumps", sets: "3", reps: "40 secs", rest: "60s" }
+                ],
+                cooldown: ["Butterfly Stretch", "Pigeon Pose", "Calf Stretch", "Happy Baby Pose", "Child's Pose"]
+              },
+              Friday: {
+                type: "Speed Work",
+                interstitial: null,
+                warmup: ["High Knees", "Butt Kicks", "Walking Lunges", "Toy Soldiers", "Leg Swings"],
+                main: [
+                  { name: "Standard Push-ups", sets: "4", reps: "25", rest: "60s", notes: "Strict form." },
+                  { name: "Sit-ups", sets: "4", reps: "30", rest: "60s", notes: "Consistent pace." },
+                  { name: "200m Run", sets: "8", reps: "Sprint", rest: "2 min walk" }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Seated Spinal Twist", "Quad Stretch", "Calf Stretch"]
+              }
+            }
+          },
+          3: {
+            title: "Block 2: Build I",
+            focus: "Weighted movements. Moderate reps, higher load.",
+            days: {
+              Monday: {
+                type: "Strength - Weighted",
+                interstitial: "Run 200m (Fast Pace)",
+                warmup: ["Arm Circles", "Jumping Jacks", "Walkouts to Pushup", "T-Spine Rotations", "Squat to Stand"],
+                main: [
+                  { name: "DB Bench Press", sets: "4", reps: "10-12", rest: "None" },
+                  { name: "DB Front Squats", sets: "4", reps: "10-12", rest: "None" },
+                  { name: "Renegade Rows", sets: "3", reps: "10 total", rest: "None" },
+                  { name: "KB High Pulls", sets: "3", reps: "12", rest: "None" },
+                  { name: "Tricep Overhead Extension", sets: "3", reps: "15", rest: "None" },
+                  { name: "DB Hammer Curls", sets: "3", reps: "12", rest: "90s" }
+                ],
+                cooldown: ["Doorway Pec Stretch", "Cross-body Shoulder Stretch", "Child's Pose", "Cat/Cow", "Wrist/Forearm Stretch"]
+              },
+              Tuesday: {
+                type: "Cardio - Threshold",
+                interstitial: null,
+                warmup: ["A-Skips", "B-Skips", "Lateral Shuffle", "Leg Swings", "Calf Pumps"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "1.5 Miles", rest: "N/A", notes: "Run at goal pace minus 15 seconds per mile." }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Calf Stretch", "Hip Flexor Lunge", "Seated Forward Fold"]
+              },
+              Wednesday: {
+                type: "Power Carry Circuit",
+                interstitial: "Overhead Plate Carry 25m",
+                warmup: ["High Knees", "Butt Kicks", "Lateral Lunges", "World's Greatest Stretch", "Glute Bridges (activator)"],
+                main: [
+                  { name: "DB Thrusters", sets: "4", reps: "12", rest: "None" },
+                  { name: "KB Swings", sets: "4", reps: "20", rest: "None" },
+                  { name: "V-Ups", sets: "4", reps: "15", rest: "None" },
+                  { name: "Step-Ups", sets: "3", reps: "10/leg", rest: "None" },
+                  { name: "Glute Bridges", sets: "4", reps: "15", rest: "None" },
+                  { name: "Bicycle Crunches", sets: "3", reps: "40 sec", rest: "90s" }
+                ],
+                cooldown: ["Pigeon Pose", "Frog Stretch", "Cobra Stretch", "Child's Pose", "Neck Rolls"]
+              },
+              Thursday: {
+                type: "Explosive Circuit",
+                interstitial: "High Knees 30 Seconds",
+                warmup: ["Pogo Jumps", "Line Hops", "Carioca", "Walking Lunges", "Toy Soldiers"],
+                main: [
+                  { name: "400m Run", sets: "6", reps: "Sprint", rest: "None" },
+                  { name: "Box Jumps", sets: "4", reps: "8 reps", rest: "None" },
+                  { name: "Hollow Body Rocks", sets: "4", reps: "30 secs", rest: "None" },
+                  { name: "Reverse Lunges", sets: "3", reps: "12/leg", rest: "None" },
+                  { name: "Hand-Release Pushups", sets: "4", reps: "15", rest: "None" },
+                  { name: "Jump Squats", sets: "4", reps: "15", rest: "90s" }
+                ],
+                cooldown: ["Butterfly Stretch", "Seated Straddle Stretch", "Calf Stretch", "Figure-4", "Corpse Pose"]
+              },
+              Friday: {
+                type: "Murph Lite",
+                interstitial: null,
+                warmup: ["Joint Rotations (Head to Toe)", "Arm Circles", "Air Squats x 20", "Pushups x 10", "Jog 400m"],
+                main: [
+                  { name: "800m Run", sets: "1", reps: "0.5 Mile", rest: "None" },
+                  { name: "Standard Push-ups", sets: "5", reps: "10", rest: "None" },
+                  { name: "Sit-ups", sets: "5", reps: "20", rest: "None" },
+                  { name: "Air Squats", sets: "5", reps: "30", rest: "None" },
+                  { name: "800m Run", sets: "1", reps: "0.5 Mile", rest: "Done" }
+                ],
+                cooldown: ["Chest Stretch", "Hamstring Stretch", "Quad Stretch"]
+              }
+            }
+          },
+          4: {
+            title: "Block 2: Build II",
+            focus: "Build I Intensity + increased sets.",
+            days: {
+              Monday: {
+                type: "Strength - Weighted",
+                interstitial: "Run 200m (Fast Pace)",
+                warmup: ["Arm Circles", "Jumping Jacks", "Walkouts to Pushup", "T-Spine Rotations", "Squat to Stand"],
+                main: [
+                  { name: "DB Bench Press", sets: "5", reps: "10", rest: "None" },
+                  { name: "DB Front Squats", sets: "5", reps: "10", rest: "None" },
+                  { name: "Renegade Rows", sets: "4", reps: "12 total", rest: "None" },
+                  { name: "KB High Pulls", sets: "4", reps: "12", rest: "None" },
+                  { name: "Tricep Overhead Extension", sets: "4", reps: "15", rest: "None" },
+                  { name: "DB Hammer Curls", sets: "3", reps: "15", rest: "90s" }
+                ],
+                cooldown: ["Doorway Pec Stretch", "Cross-body Shoulder Stretch", "Child's Pose", "Cat/Cow", "Wrist/Forearm Stretch"]
+              },
+              Tuesday: {
+                type: "Cardio - Threshold",
+                interstitial: null,
+                warmup: ["A-Skips", "B-Skips", "Lateral Shuffle", "Leg Swings", "Calf Pumps"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "1.5 Miles", rest: "N/A", notes: "Run at goal pace minus 20 seconds per mile." }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Calf Stretch", "Hip Flexor Lunge", "Seated Forward Fold"]
+              },
+              Wednesday: {
+                type: "Power Carry Circuit",
+                interstitial: "Overhead Plate Carry 40m",
+                warmup: ["High Knees", "Butt Kicks", "Lateral Lunges", "World's Greatest Stretch", "Glute Bridges (activator)"],
+                main: [
+                  { name: "DB Thrusters", sets: "5", reps: "10", rest: "None" },
+                  { name: "KB Swings", sets: "5", reps: "20", rest: "None" },
+                  { name: "V-Ups", sets: "5", reps: "15", rest: "None" },
+                  { name: "Step-Ups", sets: "4", reps: "12/leg", rest: "None" },
+                  { name: "Glute Bridges", sets: "4", reps: "20", rest: "None" },
+                  { name: "Bicycle Crunches", sets: "4", reps: "45 sec", rest: "90s" }
+                ],
+                cooldown: ["Pigeon Pose", "Frog Stretch", "Cobra Stretch", "Child's Pose", "Neck Rolls"]
+              },
+              Thursday: {
+                type: "Explosive Circuit",
+                interstitial: "High Knees 45 Seconds",
+                warmup: ["Pogo Jumps", "Line Hops", "Carioca", "Walking Lunges", "Toy Soldiers"],
+                main: [
+                  { name: "400m Run", sets: "8", reps: "Sprint", rest: "None" },
+                  { name: "Box Jumps", sets: "5", reps: "10", rest: "None" },
+                  { name: "Hollow Body Rocks", sets: "4", reps: "45 secs", rest: "None" },
+                  { name: "Reverse Lunges", sets: "4", reps: "12/leg", rest: "None" },
+                  { name: "Hand-Release Pushups", sets: "5", reps: "15", rest: "None" },
+                  { name: "Jump Squats", sets: "5", reps: "15", rest: "90s" }
+                ],
+                cooldown: ["Butterfly Stretch", "Seated Straddle Stretch", "Calf Stretch", "Figure-4", "Corpse Pose"]
+              },
+              Friday: {
+                type: "Murph Lite +",
+                interstitial: null,
+                warmup: ["Joint Rotations (Head to Toe)", "Arm Circles", "Air Squats x 20", "Pushups x 10", "Jog 400m"],
+                main: [
+                  { name: "800m Run", sets: "1", reps: "0.5 Mile", rest: "None" },
+                  { name: "Standard Push-ups", sets: "6", reps: "15", rest: "None" },
+                  { name: "Sit-ups", sets: "6", reps: "25", rest: "None" },
+                  { name: "Air Squats", sets: "6", reps: "40", rest: "None" },
+                  { name: "800m Run", sets: "1", reps: "0.5 Mile", rest: "Done" }
+                ],
+                cooldown: ["Chest Stretch", "Hamstring Stretch", "Quad Stretch"]
+              }
+            }
+          },
+          5: {
+            title: "Block 3: Peak I",
+            focus: "High volume. Intervals are harder.",
+            days: {
+              Monday: {
+                type: "Strength Circuit",
+                interstitial: "Run 400m (1 Lap)",
+                warmup: ["Jump Rope (shadow)", "Arm Circles", "Walkouts", "Spiderman Lunge", "Squat Jumps x 5"],
+                main: [
+                  { name: "Deadlifts", sets: "4", reps: "10", rest: "None" },
+                  { name: "Incline DB Press", sets: "4", reps: "12", rest: "None" },
+                  { name: "Walking Lunges", sets: "3", reps: "20m", rest: "None" },
+                  { name: "Bent Over Rows", sets: "4", reps: "12", rest: "None" },
+                  { name: "KB High Pulls", sets: "3", reps: "8/arm", rest: "None" },
+                  { name: "Flutter Kicks", sets: "4", reps: "30 secs", rest: "2-3 mins" }
+                ],
+                cooldown: ["Chest Stretch", "Child's Pose", "Hamstring Stretch", "Glute Bridges", "Lower Back Twist"]
+              },
+              Tuesday: {
+                type: "Cardio - Endurance",
+                interstitial: null,
+                warmup: ["Walk 200m", "Jog 200m", "High Knees", "Butt Kicks", "Striders"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "25-30 mins", rest: "N/A", notes: "Steady pace. Do not stop running." }
+                ],
+                cooldown: ["Calf Stretch", "Quad Stretch", "Hip Flexor Stretch", "Downward Dog"]
+              },
+              Wednesday: {
+                type: "GPP / Grinder",
+                interstitial: "Suitcase Carry 50m (Heavy)",
+                warmup: ["Jumping Jacks", "Seal Jacks", "Cross Jacks", "Mountain Climbers (slow)", "Groiners"],
+                main: [
+                  { name: "Man-Makers", sets: "4", reps: "8", rest: "None" },
+                  { name: "Box Jumps", sets: "4", reps: "12", rest: "None" },
+                  { name: "Russian Twists", sets: "4", reps: "30", rest: "None" },
+                  { name: "DB Goblet Squats", sets: "3", reps: "20", rest: "None" },
+                  { name: "Wall Balls", sets: "3", reps: "15", rest: "None" },
+                  { name: "Mountain Climbers", sets: "4", reps: "45 secs", rest: "2 mins" }
+                ],
+                cooldown: ["Child's Pose", "Cobra Stretch", "Pigeon Pose", "Seated Spinal Twist", "Calf Stretch"]
+              },
+              Thursday: {
+                type: "Agility Level 2",
+                interstitial: "Burpees x 5",
+                warmup: ["Line Drills (F/B, S/S)", "Carioca", "High Knees", "A-Skips", "Single Leg Hops"],
+                main: [
+                  { name: "Shuttle Runs", sets: "5", reps: "3 laps", rest: "None" },
+                  { name: "Burpees", sets: "4", reps: "10", rest: "None" },
+                  { name: "Lateral Lunges", sets: "4", reps: "15/side", rest: "None" },
+                  { name: "Single-Leg RDL", sets: "3", reps: "15 yds", rest: "None" },
+                  { name: "Inchworms", sets: "4", reps: "10", rest: "None" },
+                  { name: "Shuttle Runs", sets: "5", reps: "20m", rest: "90s" }
+                ],
+                cooldown: ["Hip Flexor Stretch", "Butterfly Stretch", "Hamstring Stretch", "Quad Stretch", "Ankle Rolls"]
+              },
+              Friday: {
+                type: "Intervals",
+                interstitial: null,
+                warmup: ["Jog 800m", "Dynamic Stretch Routine", "Build-up Sprints (50%, 75%, 90%)"],
+                main: [
+                  { name: "400m Run", sets: "4", reps: "400m", rest: "2 min rest", notes: "Goal: 1:45 - 2:00 pace" },
+                  { name: "200m Run", sets: "4", reps: "100m", rest: "Walk back", notes: "All out effort" }
+                ],
+                cooldown: ["Walk 800m", "Hamstring Stretch"]
+              }
+            }
+          },
+          6: {
+            title: "Block 3: Peak II",
+            focus: "Maximal intensity. Hardest week.",
+            days: {
+              Monday: {
+                type: "Strength Circuit +",
+                interstitial: "Run 400m (1 Lap)",
+                warmup: ["Jump Rope (shadow)", "Arm Circles", "Walkouts", "Spiderman Lunge", "Squat Jumps x 5"],
+                main: [
+                  { name: "Deadlifts", sets: "5", reps: "10", rest: "None" },
+                  { name: "Incline DB Press", sets: "5", reps: "12", rest: "None" },
+                  { name: "Walking Lunges", sets: "4", reps: "20m", rest: "None" },
+                  { name: "Bent Over Rows", sets: "5", reps: "12", rest: "None" },
+                  { name: "KB High Pulls", sets: "4", reps: "10/arm", rest: "None" },
+                  { name: "Flutter Kicks", sets: "5", reps: "45 secs", rest: "2-3 mins" }
+                ],
+                cooldown: ["Chest Stretch", "Child's Pose", "Hamstring Stretch", "Glute Bridges", "Lower Back Twist"]
+              },
+              Tuesday: {
+                type: "Cardio - Endurance +",
+                interstitial: null,
+                warmup: ["Walk 200m", "Jog 200m", "High Knees", "Butt Kicks", "Striders"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "35 mins", rest: "N/A", notes: "Push the pace." }
+                ],
+                cooldown: ["Calf Stretch", "Quad Stretch", "Hip Flexor Stretch", "Downward Dog"]
+              },
+              Wednesday: {
+                type: "GPP / Grinder +",
+                interstitial: "Suitcase Carry 60m (Heavy)",
+                warmup: ["Jumping Jacks", "Seal Jacks", "Cross Jacks", "Mountain Climbers (slow)", "Groiners"],
+                main: [
+                  { name: "Man-Makers", sets: "5", reps: "8", rest: "None" },
+                  { name: "Box Jumps", sets: "5", reps: "15", rest: "None" },
+                  { name: "Russian Twists", sets: "5", reps: "35", rest: "None" },
+                  { name: "DB Goblet Squats", sets: "4", reps: "25", rest: "None" },
+                  { name: "Wall Balls", sets: "4", reps: "20", rest: "None" },
+                  { name: "Mountain Climbers", sets: "5", reps: "60 secs", rest: "2 mins" }
+                ],
+                cooldown: ["Child's Pose", "Cobra Stretch", "Pigeon Pose", "Seated Spinal Twist", "Calf Stretch"]
+              },
+              Thursday: {
+                type: "Agility Level 2 +",
+                interstitial: "Burpees x 8",
+                warmup: ["Line Drills (F/B, S/S)", "Carioca", "High Knees", "A-Skips", "Single Leg Hops"],
+                main: [
+                  { name: "Shuttle Runs", sets: "6", reps: "3 laps", rest: "None" },
+                  { name: "Burpees", sets: "5", reps: "12", rest: "None" },
+                  { name: "Lateral Lunges", sets: "5", reps: "15/side", rest: "None" },
+                  { name: "Single-Leg RDL", sets: "4", reps: "15 yds", rest: "None" },
+                  { name: "Inchworms", sets: "5", reps: "10", rest: "None" },
+                  { name: "Shuttle Runs", sets: "6", reps: "20m", rest: "90s" }
+                ],
+                cooldown: ["Hip Flexor Stretch", "Butterfly Stretch", "Hamstring Stretch", "Quad Stretch", "Ankle Rolls"]
+              },
+              Friday: {
+                type: "Intervals +",
+                interstitial: null,
+                warmup: ["Jog 800m", "Dynamic Stretch Routine", "Build-up Sprints (50%, 75%, 90%)"],
+                main: [
+                  { name: "400m Run", sets: "6", reps: "400m", rest: "2 min rest", notes: "Goal: <1:45 pace" },
+                  { name: "200m Run", sets: "6", reps: "100m", rest: "Walk back", notes: "Max effort" }
+                ],
+                cooldown: ["Walk 800m", "Hamstring Stretch"]
+              }
+            }
+          },
+          7: {
+            title: "Block 4: Taper",
+            focus: "Recovery early week, Final Challenge Prep.",
+            days: {
+              Monday: {
+                type: "Maintenance",
+                interstitial: "Walk 50m (Active Recovery)",
+                warmup: ["Arm Circles", "Torso Twists", "Leg Swings", "Air Squats", "Jog 200m"],
+                main: [
+                  { name: "Standard Push-ups", sets: "3", reps: "15", rest: "None" },
+                  { name: "DB Goblet Squats", sets: "3", reps: "15", rest: "None" },
+                  { name: "Plank Hold", sets: "3", reps: "30s", rest: "None" },
+                  { name: "Lunges", sets: "2", reps: "10/leg", rest: "None" },
+                  { name: "Crunches", sets: "3", reps: "20", rest: "None" },
+                  { name: "Jumping Jacks", sets: "3", reps: "50", rest: "Done" }
+                ],
+                cooldown: ["Chest Stretch", "Hamstring Stretch"]
+              },
+              Tuesday: {
+                type: "Shakeout Run",
+                interstitial: null,
+                warmup: ["Walk 5 min", "High Knees", "Butt Kicks", "Calf Pumps", "Ankle Rolls"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "15 mins", rest: "N/A", notes: "Very slow. Just getting blood moving." }
+                ],
+                cooldown: ["Hamstring Stretch", "Quad Stretch", "Calf Stretch"]
+              },
+              Wednesday: {
+                type: "Mobility & Core",
+                interstitial: null,
+                warmup: ["Ankle Rolls", "Child's Pose", "Cobra Stretch", "Glute Bridges", "Dead Bugs"],
+                main: [
+                  { name: "Dead Bugs", sets: "3", reps: "10", rest: "N/A" },
+                  { name: "Bird Dogs", sets: "3", reps: "10", rest: "N/A" },
+                  { name: "Glute Bridges", sets: "3", reps: "15", rest: "N/A" }
+                ],
+                cooldown: ["Child's Pose", "Cobra Stretch"]
+              },
+              Thursday: {
+                type: "Rest / Prep",
+                interstitial: null,
+                warmup: ["None"],
+                main: [
+                  { name: "Rest Day", sets: "1", reps: "N/A", rest: "N/A", notes: "No PT. Hydrate. Eat carbs. Sleep early." }
+                ],
+                cooldown: ["None"]
+              },
+              Friday: {
+                type: "Pre-Test Activation",
+                interstitial: null,
+                warmup: ["Dynamic Warmup"],
+                main: [
+                  { name: "Striders", sets: "4", reps: "50m", rest: "Walk back" },
+                  { name: "Standard Push-ups", sets: "2", reps: "10", rest: "60s" }
+                ],
+                cooldown: ["Stretch"]
+              }
+            }
+          },
+          8: {
+            title: "Block 4: Challenge Week",
+            focus: "The Final Test.",
+            days: {
+              Monday: {
+                type: "Active Recovery",
+                interstitial: null,
+                warmup: ["Light Jog"],
+                main: [{ name: "Mobility Flow", sets: "1", reps: "30 mins", rest: "N/A" }],
+                cooldown: ["Stretch"]
+              },
+              Tuesday: {
+                type: "Rest",
+                interstitial: null,
+                warmup: ["None"],
+                main: [{ name: "Rest Day", sets: "1", reps: "N/A", rest: "N/A" }],
+                cooldown: ["None"]
+              },
+              Wednesday: {
+                type: "Rest",
+                interstitial: null,
+                warmup: ["None"],
+                main: [{ name: "Rest Day", sets: "1", reps: "N/A", rest: "N/A" }],
+                cooldown: ["None"]
+              },
+              Thursday: {
+                type: "Rest / Carb Load",
+                interstitial: null,
+                warmup: ["None"],
+                main: [{ name: "Rest Day", sets: "1", reps: "N/A", rest: "N/A" }],
+                cooldown: ["None"]
+              },
+              Friday: {
+                type: "The Final Challenge",
+                interstitial: "Burpees x 5",
+                warmup: ["Team War Cry", "Jumping Jacks x 50", "High Knees x 50", "Pushups x 10", "Jog 400m"],
+                main: [
+                  { name: "1.5 Mile Run", sets: "1", reps: "Team Run", rest: "5 min", notes: "Run together as a squad." },
+                  { name: "Standard Push-ups", sets: "1", reps: "100 Total", rest: "Break as needed", notes: "Complete 100 reps in minimum sets." },
+                  { name: "Sit-ups", sets: "1", reps: "100 Total", rest: "Break as needed", notes: "Complete 100 reps in minimum sets." },
+                  { name: "Plank Hold", sets: "1", reps: "Max Hold", rest: "Done" }
+                ],
+                cooldown: ["Celebratory Breakfast", "Quad Stretch"]
+              }
+            }
+          }
+        };
+
+        // --- COMPONENTS ---
+
+        const Card = ({ children, className = "" }) => (
+          <div className={`bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden ${className}`}>
+            {children}
+          </div>
+        );
+
+        const TabButton = ({ active, onClick, icon: Icon, label }) => (
+          <button
+            onClick={onClick}
+            className={`flex flex-col items-center justify-center p-3 w-full transition-colors ${
+              active 
+                ? 'text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-slate-700 border-b-4 border-blue-600' 
+                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Icon size={20} className="mb-1" />
+            <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
+          </button>
+        );
+
+        const SquadTimer = () => {
+            const [time, setTime] = useState(0);
+            const [isRunning, setIsRunning] = useState(false);
+            const [mode, setMode] = useState('stopwatch'); // 'stopwatch' or 'timer'
+            const intervalRef = useRef(null);
+
+            const startStop = () => {
+                if (isRunning) {
+                    clearInterval(intervalRef.current);
+                    setIsRunning(false);
+                } else {
+                    const startTime = Date.now();
+                    const initialTime = time;
+                    
+                    intervalRef.current = setInterval(() => {
+                        if (mode === 'stopwatch') {
+                            setTime(Date.now() - startTime + initialTime);
+                        } else {
+                            const newTime = initialTime - (Date.now() - startTime);
+                            if (newTime <= 0) {
+                                setTime(0);
+                                setIsRunning(false);
+                                clearInterval(intervalRef.current);
+                            } else {
+                                setTime(newTime);
+                            }
+                        }
+                    }, 100);
+                    setIsRunning(true);
+                }
+            };
+
+            const reset = () => {
+                clearInterval(intervalRef.current);
+                setTime(0);
+                setIsRunning(false);
+                setMode('stopwatch');
+            };
+
+            const setPreset = (seconds) => {
+                clearInterval(intervalRef.current);
+                setIsRunning(false);
+                setMode('timer');
+                setTime(seconds * 1000);
+            };
+
+            const formatTime = (ms) => {
+                const totalSeconds = Math.floor(Math.max(0, ms) / 1000);
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = totalSeconds % 60;
+                return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            };
+
+            return (
+                <div className="bg-slate-900 text-white p-4 rounded-lg mb-6 shadow-md">
+                    <div className="flex justify-between items-center mb-4">
+                        <div className="flex items-center">
+                            <Clock className={`${isRunning && mode === 'timer' && time < 10000 ? 'text-red-500 animate-pulse' : 'text-blue-400'} mr-3`} size={24} />
+                            <div>
+                                <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">
+                                    {mode === 'stopwatch' ? 'Stopwatch' : 'Timer'}
+                                </div>
+                                <div className={`text-3xl font-mono font-bold tracking-widest ${time === 0 && mode === 'timer' ? 'text-red-500' : ''}`}>
+                                    {formatTime(time)}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex space-x-2">
+                            <button 
+                                onClick={startStop} 
+                                className={`p-3 rounded-full ${isRunning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-600 hover:bg-green-700'} text-white transition-colors`}
+                            >
+                                {isRunning ? <Pause size={20} /> : <Play size={20} />}
+                            </button>
+                            <button 
+                                onClick={reset} 
+                                className="p-3 rounded-full bg-slate-700 hover:bg-slate-600 text-white transition-colors"
+                            >
+                                <RotateCcw size={20} />
+                            </button>
+                        </div>
+                    </div>
+                    
+                    {/* Quick Timer Presets */}
+                    <div className="flex gap-2 justify-center border-t border-slate-700 pt-3">
+                        <button onClick={() => setPreset(30)} className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold text-slate-300 transition-colors">30s</button>
+                        <button onClick={() => setPreset(60)} className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold text-slate-300 transition-colors">60s</button>
+                        <button onClick={() => setPreset(90)} className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold text-slate-300 transition-colors">90s</button>
+                        <button onClick={() => setPreset(120)} className="px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs font-bold text-slate-300 transition-colors">2m</button>
+                    </div>
+                </div>
+            );
+        };
+
+        const SectionList = ({ title, icon: Icon, items, colorClass, sectionType, week, day, updateSectionItem, library }) => (
+            <div className="mb-6">
+                <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center">
+                    <Icon size={16} className="mr-2" /> {title}
+                </h4>
+                <div className={`rounded-lg border-l-4 ${colorClass} bg-slate-50 dark:bg-slate-800/50 overflow-hidden`}>
+                    {items.map((item, idx) => (
+                        <div key={idx} className="p-2 border-b last:border-0 border-slate-100 dark:border-slate-700 flex items-center text-sm text-slate-700 dark:text-slate-300 relative">
+                            <div className="mr-3 font-bold opacity-50 w-6 text-right">{idx + 1}.</div>
+                            <div className="flex-grow relative">
+                                <select 
+                                    value={item} 
+                                    onChange={(e) => updateSectionItem(week, day, sectionType, idx, e.target.value)}
+                                    className="w-full bg-transparent p-2 pr-8 appearance-none focus:outline-none focus:bg-white dark:focus:bg-slate-700 rounded cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 truncate font-medium"
+                                >
+                                    <optgroup label="Current">
+                                        <option value={item}>{item}</option>
+                                    </optgroup>
+                                    <optgroup label="Library">
+                                        {library.map(libItem => (
+                                            <option key={libItem.name} value={libItem.name}>{libItem.name}</option>
+                                        ))}
+                                    </optgroup>
+                                </select>
+                                <ChevronDown size={14} className="absolute right-2 top-3 pointer-events-none text-slate-400" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+
+        // --- AI MODAL COMPONENT ---
+        const AIWorkoutModal = ({ isOpen, onClose, onGenerate }) => {
+            const [prompt, setPrompt] = useState("");
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState("");
+
+            if (!isOpen) return null;
+
+            const handleSubmit = async () => {
+                if (!prompt.trim()) return;
+                setLoading(true);
+                setError("");
+                
+                try {
+                    await onGenerate(prompt);
+                    onClose();
+                    setPrompt("");
+                } catch (err) {
+                    setError("Failed to generate workout. Please try again.");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+                    <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-700">
+                        <div className="p-6 bg-gradient-to-r from-blue-600 to-indigo-700">
+                            <h3 className="text-xl font-bold text-white flex items-center">
+                                <Sparkles className="mr-2 text-yellow-300" /> 
+                                AI Workout Generator
+                            </h3>
+                            <p className="text-blue-100 text-sm mt-1">Describe your goal, we'll build the plan.</p>
+                        </div>
+                        
+                        <div className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+                                    What kind of workout do you need?
+                                </label>
+                                <textarea 
+                                    value={prompt}
+                                    onChange={(e) => setPrompt(e.target.value)}
+                                    placeholder="e.g., 'A rainy day core blaster', 'Partner workout with medicine balls', 'Leg day with no equipment'"
+                                    className="w-full h-32 p-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+                                />
+                            </div>
+                            
+                            {error && (
+                                <div className="text-red-500 text-sm bg-red-50 dark:bg-red-900/20 p-3 rounded-lg">
+                                    {error}
+                                </div>
+                            )}
+
+                            <div className="flex gap-3 pt-2">
+                                <button 
+                                    onClick={onClose}
+                                    className="flex-1 py-3 px-4 rounded-lg font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    onClick={handleSubmit}
+                                    disabled={loading || !prompt.trim()}
+                                    className="flex-1 py-3 px-4 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {loading ? <Loader className="animate-spin" /> : "✨ Generate"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- VIEWS ---
+
+        const WorkoutView = ({ week, day, setDay, setWeek, plan, updateExercise, updateSectionItem, resetPlan, addExercise, removeExercise, onGenerateAI, exerciseDB }) => {
+          const currentDayPlan = plan[week].days[day];
+          const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+          const [isAIModalOpen, setIsAIModalOpen] = useState(false);
+
+          const copyWorkoutToClipboard = () => {
+              const w = currentDayPlan;
+              const text = `CHARLIE FLIGHT PT - ${day} (Week ${week})
+Phase: ${plan[week].title}
+
+WARM UP:
+${w.warmup.map(i => `- ${i}`).join('\n')}
+
+MAIN EVENT:
+${w.main.map(m => `- ${m.name}: ${m.sets} sets x ${m.reps} (${m.rest})`).join('\n')}
+
+COOL DOWN:
+${w.cooldown.map(i => `- ${i}`).join('\n')}`;
+              
+              navigator.clipboard.writeText(text);
+              alert("Workout copied to clipboard!");
+          };
+
+          return (
+            <div className="space-y-6 animate-fadeIn">
+              {/* Header Controls */}
+              <div className="flex items-center justify-between bg-slate-900 text-white p-4 rounded-lg shadow-md">
+                <div>
+                  <h2 className="text-xs text-slate-400 uppercase font-bold tracking-widest">Current Phase</h2>
+                  <p className="text-base font-bold text-blue-400">{plan[week].title}</p>
+                </div>
+                <select 
+                  value={week} 
+                  onChange={(e) => setWeek(Number(e.target.value))}
+                  className="bg-slate-700 text-white rounded px-3 py-1 text-sm border-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="1">Week 1: Foundation I</option>
+                  <option value="2">Week 2: Foundation II</option>
+                  <option value="3">Week 3: Build I</option>
+                  <option value="4">Week 4: Build II</option>
+                  <option value="5">Week 5: Peak I</option>
+                  <option value="6">Week 6: Peak II</option>
+                  <option value="7">Week 7: Taper</option>
+                  <option value="8">Week 8: Final Challenge</option>
+                </select>
+              </div>
+
+              {/* Day Selection */}
+              <div className="flex space-x-2 overflow-x-auto pb-2 scrollbar-hide">
+                {daysOfWeek.map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setDay(d)}
+                    className={`px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap transition-all ${
+                      day === d 
+                        ? 'bg-blue-600 text-white shadow-lg scale-105' 
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+
+              <SquadTimer />
+
+              {/* The Workout Card */}
+              <Card>
+                <div className="p-6 border-b border-slate-100 dark:border-slate-700 bg-gradient-to-r from-blue-50 to-white dark:from-slate-800 dark:to-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                        <span className="inline-block px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase">
+                        {currentDayPlan.type}
+                        </span>
+                    </div>
+                    <h3 className="text-2xl font-bold text-slate-800 dark:text-white">{day} Session</h3>
+                    <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Focus: {plan[week].focus}</p>
+                  </div>
+                  <div className="flex gap-2">
+                      <button 
+                        onClick={() => setIsAIModalOpen(true)}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1 rounded-full text-xs font-bold flex items-center shadow-lg transition-all hover:scale-105"
+                      >
+                         <Sparkles size={14} className="mr-1 text-yellow-300" />
+                         AI Workout
+                      </button>
+                      <button onClick={copyWorkoutToClipboard} className="text-slate-400 hover:text-blue-500 text-xs flex flex-col items-center px-2" title="Copy Plan to Clipboard">
+                         <Copy size={16} />
+                         <span className="mt-1">Copy</span>
+                      </button>
+                      <button onClick={resetPlan} className="text-slate-400 hover:text-red-500 text-xs flex flex-col items-center px-2" title="Reset all custom changes">
+                         <RefreshCw size={16} />
+                         <span className="mt-1">Reset</span>
+                      </button>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  {/* Warmup List */}
+                  <SectionList 
+                    title="Warm Up" 
+                    icon={Activity} 
+                    items={currentDayPlan.warmup} 
+                    colorClass="border-amber-400"
+                    sectionType="warmup"
+                    week={week}
+                    day={day}
+                    updateSectionItem={updateSectionItem}
+                    library={MOBILITY_LIBRARY.dynamic}
+                  />
+
+                  {/* Main Event */}
+                  <div className="mb-6">
+                    <h4 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center">
+                      <Dumbbell size={16} className="mr-2" /> Main Event
+                    </h4>
+                    <div className="space-y-4">
+                      {currentDayPlan.main.map((exercise, idx) => (
+                        <div key={idx}>
+                          <div className="flex items-start p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg border border-slate-100 dark:border-slate-700 relative z-10 group">
+                            <div className="flex-shrink-0 mt-1 mr-3">
+                              <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold">
+                                {idx + 1}
+                              </div>
+                            </div>
+                            <div className="flex-grow w-full">
+                               
+                               {/* Top Row: Name and Remove Button */}
+                               <div className="flex justify-between items-start mb-2">
+                                   <div className="relative w-full max-w-[85%]">
+                                        <select 
+                                            value={exercise.name}
+                                            onChange={(e) => updateExercise(week, day, idx, 'name', e.target.value)}
+                                            className="font-bold text-slate-800 dark:text-slate-200 bg-transparent border-b border-dashed border-slate-400 dark:border-slate-500 focus:outline-none focus:border-blue-500 pr-6 py-1 text-base w-full appearance-none cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate"
+                                        >
+                                            <optgroup label="Current Selection">
+                                                <option value={exercise.name}>{exercise.name}</option>
+                                            </optgroup>
+                                            {Object.entries(exerciseDB).map(([category, exercises]) => (
+                                                <optgroup key={category} label={category}>
+                                                    {exercises.map(ex => (
+                                                        <option key={ex} value={ex}>{ex}</option>
+                                                    ))}
+                                                </optgroup>
+                                            ))}
+                                        </select>
+                                        <ChevronDown size={14} className="absolute right-0 top-2 pointer-events-none text-slate-400" />
+                                   </div>
+                                   <button 
+                                        onClick={() => removeExercise(week, day, idx)}
+                                        className="text-slate-300 hover:text-red-500 transition-colors p-1"
+                                        title="Remove Exercise"
+                                   >
+                                       <X size={18} />
+                                   </button>
+                               </div>
+
+                               {/* Editable Stats Row */}
+                               <div className="flex flex-wrap gap-4 text-sm text-slate-600 dark:text-slate-400 mb-2">
+                                    <div className="flex items-center gap-1">
+                                        <span className="font-semibold text-xs uppercase">Sets:</span>
+                                        <input 
+                                            value={exercise.sets} 
+                                            onChange={(e) => updateExercise(week, day, idx, 'sets', e.target.value)} 
+                                            className="w-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded px-1 text-center focus:ring-1 focus:ring-blue-500 outline-none" 
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <span className="font-semibold text-xs uppercase">Reps:</span>
+                                        <input 
+                                            value={exercise.reps} 
+                                            onChange={(e) => updateExercise(week, day, idx, 'reps', e.target.value)} 
+                                            className="w-16 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded px-1 text-center focus:ring-1 focus:ring-blue-500 outline-none" 
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <span className="font-semibold text-xs uppercase">Rest:</span>
+                                        <input 
+                                            value={exercise.rest} 
+                                            onChange={(e) => updateExercise(week, day, idx, 'rest', e.target.value)} 
+                                            className="w-16 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded px-1 text-center focus:ring-1 focus:ring-blue-500 outline-none" 
+                                        />
+                                    </div>
+                               </div>
+                               
+                               {/* Notes Input */}
+                               <div>
+                                    <input 
+                                        value={exercise.notes || ''} 
+                                        placeholder="Add notes..." 
+                                        onChange={(e) => updateExercise(week, day, idx, 'notes', e.target.value)} 
+                                        className="text-xs text-slate-500 italic w-full bg-transparent border-none placeholder-slate-300 focus:ring-0 p-0 focus:not-italic" 
+                                    />
+                               </div>
+                            </div>
+                          </div>
+                          
+                          {/* The Interstitial Circuit Event */}
+                          {currentDayPlan.interstitial && idx < currentDayPlan.main.length - 1 && (
+                             <div className="flex items-center justify-center py-4 my-[-5px] relative z-0">
+                                <div className="bg-amber-50 dark:bg-slate-800 border-x border-amber-200 dark:border-amber-900 px-6 py-2 rounded-lg flex items-center shadow-sm">
+                                    <Repeat size={14} className="text-amber-600 mr-2" />
+                                    <span className="text-xs font-black uppercase tracking-widest text-amber-700 dark:text-amber-500">
+                                        {currentDayPlan.interstitial}
+                                    </span>
+                                </div>
+                             </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Add Exercise Button */}
+                    <div className="mt-4 flex justify-center">
+                        <button 
+                            onClick={() => addExercise(week, day)}
+                            className="flex items-center px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-full text-sm font-bold text-slate-600 dark:text-slate-300 transition-colors"
+                        >
+                            <Plus size={16} className="mr-2" />
+                            Add Exercise
+                        </button>
+                    </div>
+                    
+                    <p className="text-xs text-center text-slate-400 mt-4 flex items-center justify-center">
+                        <Save size={12} className="mr-1" />
+                        Changes are saved automatically.
+                    </p>
+                  </div>
+
+                  {/* Cooldown List */}
+                  <SectionList 
+                    title="Cool Down" 
+                    icon={CheckCircle} 
+                    items={currentDayPlan.cooldown} 
+                    colorClass="border-green-400"
+                    sectionType="cooldown"
+                    week={week}
+                    day={day}
+                    updateSectionItem={updateSectionItem}
+                    library={MOBILITY_LIBRARY.static}
+                  />
+                </div>
+              </Card>
+
+              <AIWorkoutModal 
+                isOpen={isAIModalOpen} 
+                onClose={() => setIsAIModalOpen(false)} 
+                onGenerate={(prompt) => onGenerateAI(week, day, prompt)} 
+              />
+            </div>
+          );
+        };
+
+        const RosterView = ({ squad, setSquad }) => {
+          const [newName, setNewName] = useState("");
+          const [selectedMember, setSelectedMember] = useState(null);
+
+          const addMember = () => {
+            if (!newName.trim()) return;
+            const newMember = {
+              id: Date.now(),
+              name: newName,
+              status: "active",
+              notes: "",
+              history: []
+            };
+            setSquad([...squad, newMember]);
+            setNewName("");
+          };
+
+          const toggleStatus = (id) => {
+            setSquad(squad.map(m => {
+              if (m.id === id) {
+                return { ...m, status: m.status === "active" ? "profile" : "active" };
+              }
+              return m;
+            }));
+          };
+
+          const deleteMember = (id) => {
+            setSquad(squad.filter(m => m.id !== id));
+          };
+
+          return (
+            <div className="space-y-6 animate-fadeIn">
+              {/* Header & Add Member */}
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-white">Flight Roster</h2>
+                <span className="text-sm font-bold bg-slate-200 dark:bg-slate-700 px-3 py-1 rounded-full">
+                  {squad.length} / 18 Airmen
+                </span>
+              </div>
+
+              <div className="flex gap-2">
+                <input 
+                  type="text" 
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Enter Airman's Name..."
+                  className="flex-grow p-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 outline-none dark:text-white"
+                  onKeyPress={(e) => e.key === 'Enter' && addMember()}
+                />
+                <button 
+                  onClick={addMember}
+                  className="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg font-bold flex items-center"
+                >
+                  <UserPlus size={20} />
+                </button>
+              </div>
+
+              {/* Roster List */}
+              <div className="space-y-3">
+                {squad.map((member) => (
+                  <div key={member.id} className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div className="flex items-center justify-between p-4">
+                        <div className="flex items-center gap-4">
+                        <div 
+                            onClick={() => toggleStatus(member.id)}
+                            className={`w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                            member.status === 'active' 
+                                ? 'bg-green-100 text-green-600' 
+                                : 'bg-red-100 text-red-600'
+                            }`}
+                        >
+                            <Shield size={20} />
+                        </div>
+                        <div>
+                            <h3 className="font-bold text-slate-800 dark:text-white">{member.name}</h3>
+                            <p className={`text-xs font-bold uppercase tracking-wider ${
+                            member.status === 'active' ? 'text-green-600' : 'text-red-500'
+                            }`}>
+                            {member.status === 'active' ? 'Full Duty' : 'On Profile / DNIF'}
+                            </p>
+                        </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                        {member.notes && (
+                            <span className="text-xs text-slate-500 mr-2 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded hidden sm:inline-block">
+                            {member.notes}
+                            </span>
+                        )}
+                        <button 
+                            onClick={() => setSelectedMember(selectedMember?.id === member.id ? null : member)}
+                            className={`p-2 rounded-full transition-colors ${selectedMember?.id === member.id ? 'bg-blue-100 text-blue-600' : 'text-slate-400 hover:text-blue-500'}`}
+                            title="View History"
+                        >
+                            <ScrollText size={18} />
+                        </button>
+                        <button 
+                            onClick={() => deleteMember(member.id)}
+                            className="text-slate-400 hover:text-red-500 p-2"
+                        >
+                            <Trash2 size={18} />
+                        </button>
+                        </div>
+                    </div>
+
+                    {/* Assessment History Dropdown */}
+                    {selectedMember?.id === member.id && (
+                        <div className="bg-slate-50 dark:bg-slate-900/50 p-4 border-t border-slate-200 dark:border-slate-700">
+                            <h4 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center">
+                                <CalendarIcon size={14} className="mr-2" /> Assessment History
+                            </h4>
+                            {member.history && member.history.length > 0 ? (
+                                <div className="space-y-2">
+                                    {member.history.slice().reverse().map((record) => (
+                                        <div key={record.id} className="flex justify-between items-center bg-white dark:bg-slate-800 p-3 rounded border border-slate-200 dark:border-slate-700 text-sm">
+                                            <div className="flex flex-col">
+                                                <span className="font-bold text-slate-700 dark:text-slate-200">{record.date}</span>
+                                                <span className="text-xs text-slate-500">
+                                                    Push: {record.details.pushups} | Sit: {record.details.situps} | Run: {record.details.runTime}
+                                                </span>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="font-black text-lg text-blue-600 dark:text-blue-400">{record.score}</div>
+                                                <div className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded ${
+                                                    record.score >= 90 ? 'bg-green-100 text-green-700' : 
+                                                    record.score >= 75 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                                                }`}>
+                                                    {record.rating}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-slate-400 italic">No assessments recorded yet.</p>
+                            )}
+                        </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              
+              {squad.length === 0 && (
+                <div className="text-center py-10 text-slate-400">
+                  <p>No Airmen in roster yet. Add them above.</p>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const CalculatorView = ({ squad, setSquad }) => {
+          const [gender, setGender] = useState('male');
+          const [age, setAge] = useState('25-29');
+          const [pushups, setPushups] = useState(0);
+          const [situps, setSitups] = useState(0);
+          const [runTime, setRunTime] = useState("");
+          const [selectedMemberId, setSelectedMemberId] = useState("");
+          
+          // Extremely Simplified Logic for Demo Purposes (Not full AF charts)
+          const calculateScore = () => {
+            let score = 0;
+            if (pushups > 60) score += 20;
+            else if (pushups > 30) score += 15;
+            else score += 10;
+
+            if (situps > 50) score += 20;
+            else if (situps > 30) score += 15;
+            else score += 10;
+
+            if (runTime) {
+                const [min, sec] = runTime.split(':').map(Number);
+                const totalSec = min * 60 + (sec || 0);
+                if (totalSec < 540) score += 60; // < 9:00
+                else if (totalSec < 720) score += 50; // < 12:00
+                else score += 30;
+            }
+            return Math.min(score, 100);
+          };
+
+          const score = calculateScore();
+          let color = score >= 90 ? 'text-green-600' : score >= 75 ? 'text-amber-600' : 'text-red-600';
+          let rating = score >= 90 ? 'Excellent' : score >= 75 ? 'Satisfactory' : 'Unsatisfactory';
+
+          const handleSaveToProfile = () => {
+              if (!selectedMemberId) {
+                  alert("Please select an Airman first.");
+                  return;
+              }
+
+              const newRecord = {
+                  id: Date.now(),
+                  date: new Date().toLocaleDateString(),
+                  score: score,
+                  rating: rating,
+                  details: {
+                      pushups,
+                      situps,
+                      runTime
+                  }
+              };
+
+              const updatedSquad = squad.map(member => {
+                  if (member.id === parseInt(selectedMemberId)) {
+                      return { 
+                          ...member, 
+                          history: [...(member.history || []), newRecord] 
+                      };
+                  }
+                  return member;
+              });
+
+              setSquad(updatedSquad);
+              alert("Assessment saved to profile!");
+              setSelectedMemberId(""); // Reset selection
+          };
+
+          return (
+            <div className="space-y-6 animate-fadeIn">
+              <Card className="p-6">
+                <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-6 flex items-center">
+                    <Calculator className="mr-2" /> Quick Score Estimator
+                </h2>
+                
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                     <div>
+                        <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-1">Gender</label>
+                        <select value={gender} onChange={(e) => setGender(e.target.value)} className="w-full p-2 rounded border dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                        </select>
+                     </div>
+                     <div>
+                        <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-1">Age Group</label>
+                        <select value={age} onChange={(e) => setAge(e.target.value)} className="w-full p-2 rounded border dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                            <option value="<25">&lt; 25</option>
+                            <option value="25-29">25 - 29</option>
+                            <option value="30-34">30 - 34</option>
+                            <option value="35+">35+</option>
+                        </select>
+                     </div>
+                </div>
+
+                <div className="space-y-4 mb-8">
+                    <div>
+                        <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-1">Push-ups (1 min)</label>
+                        <input type="number" value={pushups} onChange={(e) => setPushups(e.target.value)} className="w-full p-2 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white" />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-1">Sit-ups (1 min)</label>
+                        <input type="number" value={situps} onChange={(e) => setSitups(e.target.value)} className="w-full p-2 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white" />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-1">1.5 Mile Time (mm:ss)</label>
+                        <input type="text" placeholder="11:30" value={runTime} onChange={(e) => setRunTime(e.target.value)} className="w-full p-2 border rounded dark:bg-slate-700 dark:border-slate-600 dark:text-white" />
+                    </div>
+                </div>
+
+                <div className="bg-slate-100 dark:bg-slate-900 p-6 rounded-lg text-center mb-6">
+                    <p className="text-sm uppercase text-slate-500 font-bold tracking-widest mb-1">Estimated Score</p>
+                    <div className={`text-5xl font-black ${color} mb-2`}>{score}</div>
+                    <div className={`inline-block px-3 py-1 rounded text-sm font-bold uppercase ${
+                        score >= 90 ? 'bg-green-100 text-green-800' : score >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800'
+                    }`}>
+                        {rating}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-4">*Estimation only. Consult AFMAN 36-2905 for official charts.</p>
+                </div>
+
+                <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
+                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Save Result to Profile</label>
+                    <div className="flex gap-2">
+                        <select 
+                            value={selectedMemberId} 
+                            onChange={(e) => setSelectedMemberId(e.target.value)}
+                            className="flex-grow p-3 rounded border dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                        >
+                            <option value="">Select Airman...</option>
+                            {squad.map(m => (
+                                <option key={m.id} value={m.id}>{m.name}</option>
+                            ))}
+                        </select>
+                        <button 
+                            onClick={handleSaveToProfile}
+                            className="bg-blue-600 hover:bg-blue-700 text-white px-6 rounded font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled={!selectedMemberId}
+                        >
+                            Save
+                        </button>
+                    </div>
+                </div>
+              </Card>
+            </div>
+          );
+        };
+
+        const MobilityItem = ({ item }) => {
+          const [isOpen, setIsOpen] = useState(false);
+
+          return (
+            <div className="border-b border-slate-100 dark:border-slate-700 last:border-0">
+              <button 
+                onClick={() => setIsOpen(!isOpen)}
+                className="w-full text-left p-3 flex justify-between items-center hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors"
+              >
+                <div>
+                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">{item.name}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{item.desc}</p>
+                </div>
+                {isOpen ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+              </button>
+              
+              {isOpen && (
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 space-y-3">
+                    {item.image && (
+                        <img 
+                            src={item.image} 
+                            alt={item.name} 
+                            className="w-full h-48 object-cover rounded-lg shadow-sm border border-slate-200 dark:border-slate-600"
+                            onError={(e) => {e.target.src = 'https://placehold.co/400x300?text=Image+Unavailable'}}
+                        />
+                    )}
+                    <div>
+                        <h5 className="text-xs font-bold uppercase text-slate-500 mb-1">Instructions</h5>
+                        <ol className="list-decimal list-inside text-sm text-slate-700 dark:text-slate-300 space-y-1">
+                            {item.steps && item.steps.map((step, i) => (
+                                <li key={i}>{step}</li>
+                            ))}
+                        </ol>
+                    </div>
+                </div>
+              )}
+            </div>
+          );
+        };
+
+        const MobilityView = () => {
+            const [openSection, setOpenSection] = useState('dynamic');
+
+            return (
+                <div className="space-y-6 animate-fadeIn">
+                     <div className="flex items-center justify-between bg-slate-900 text-white p-6 rounded-lg shadow-md mb-6">
+                        <div>
+                            <h2 className="text-xl font-bold">Mobility Library</h2>
+                            <p className="text-slate-400 text-sm">Reference guide for Warm-ups & Cool-downs</p>
+                        </div>
+                        <BookOpen className="text-blue-400" size={32} />
+                     </div>
+
+                     <div className="space-y-4">
+                         {/* Dynamic Section */}
+                         <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800">
+                            <button 
+                                onClick={() => setOpenSection(openSection === 'dynamic' ? '' : 'dynamic')}
+                                className="w-full p-4 flex items-center justify-between bg-amber-50 dark:bg-slate-800"
+                            >
+                                <div className="flex items-center">
+                                    <Activity className="text-amber-600 mr-3" size={20} />
+                                    <div className="text-left">
+                                        <h3 className="font-bold text-slate-800 dark:text-white">Dynamic Warm-ups</h3>
+                                        <p className="text-xs text-slate-500">Perform BEFORE workout to prime muscles.</p>
+                                    </div>
+                                </div>
+                                {openSection === 'dynamic' ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                            </button>
+                            
+                            {openSection === 'dynamic' && (
+                                <div className="bg-white dark:bg-slate-800">
+                                    {MOBILITY_LIBRARY.dynamic.map((item, idx) => (
+                                        <MobilityItem key={idx} item={item} />
+                                    ))}
+                                </div>
+                            )}
+                         </div>
+
+                         {/* Static Section */}
+                         <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800">
+                            <button 
+                                onClick={() => setOpenSection(openSection === 'static' ? '' : 'static')}
+                                className="w-full p-4 flex items-center justify-between bg-green-50 dark:bg-slate-800"
+                            >
+                                <div className="flex items-center">
+                                    <CheckCircle className="text-green-600 mr-3" size={20} />
+                                    <div className="text-left">
+                                        <h3 className="font-bold text-slate-800 dark:text-white">Static Stretches</h3>
+                                        <p className="text-xs text-slate-500">Perform AFTER workout to improve flexibility.</p>
+                                    </div>
+                                </div>
+                                {openSection === 'static' ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                            </button>
+                            
+                            {openSection === 'static' && (
+                                <div className="bg-white dark:bg-slate-800">
+                                    {MOBILITY_LIBRARY.static.map((item, idx) => (
+                                        <MobilityItem key={idx} item={item} />
+                                    ))}
+                                </div>
+                            )}
+                         </div>
+                     </div>
+                </div>
+            );
+        };
+
+        const LibraryView = ({ exerciseDB, addExerciseToLibrary }) => {
+            const [newExerciseName, setNewExerciseName] = useState("");
+            const [selectedCategory, setSelectedCategory] = useState("Legs");
+            const [openCategory, setOpenCategory] = useState(null);
+
+            const handleAdd = () => {
+                if (newExerciseName.trim()) {
+                    addExerciseToLibrary(selectedCategory, newExerciseName);
+                    setNewExerciseName("");
+                }
+            };
+
+            return (
+                <div className="space-y-6 animate-fadeIn">
+                    <div className="flex items-center justify-between bg-slate-900 text-white p-6 rounded-lg shadow-md mb-6">
+                        <div>
+                            <h2 className="text-xl font-bold">Exercise Database</h2>
+                            <p className="text-slate-400 text-sm">Manage your custom exercise library.</p>
+                        </div>
+                        <List className="text-blue-400" size={32} />
+                    </div>
+
+                    {/* Add New Exercise Form */}
+                    <div className="bg-white dark:bg-slate-800 p-4 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700">
+                        <h3 className="font-bold text-slate-800 dark:text-white mb-3 text-sm uppercase tracking-wide">Add Custom Exercise</h3>
+                        <div className="flex flex-col gap-3">
+                            <input 
+                                type="text" 
+                                value={newExerciseName}
+                                onChange={(e) => setNewExerciseName(e.target.value)}
+                                placeholder="Exercise Name (e.g. Sandbag Lunges)"
+                                className="p-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <div className="flex gap-2">
+                                <select 
+                                    value={selectedCategory}
+                                    onChange={(e) => setSelectedCategory(e.target.value)}
+                                    className="p-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 flex-grow"
+                                >
+                                    {Object.keys(exerciseDB).map(cat => (
+                                        <option key={cat} value={cat}>{cat}</option>
+                                    ))}
+                                </select>
+                                <button 
+                                    onClick={handleAdd}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white px-6 rounded-lg font-bold transition-colors"
+                                >
+                                    Add
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Exercise List */}
+                    <div className="space-y-3">
+                        {Object.entries(exerciseDB).map(([category, exercises]) => (
+                            <div key={category} className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white dark:bg-slate-800">
+                                <button 
+                                    onClick={() => setOpenCategory(openCategory === category ? null : category)}
+                                    className="w-full p-4 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                                >
+                                    <h4 className="font-bold text-slate-700 dark:text-slate-300">{category}</h4>
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs bg-slate-200 dark:bg-slate-700 px-2 py-1 rounded-full text-slate-600 dark:text-slate-400 font-mono">
+                                            {exercises.length}
+                                        </span>
+                                        {openCategory === category ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    </div>
+                                </button>
+                                
+                                {openCategory === category && (
+                                    <div className="p-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {exercises.map((ex, i) => (
+                                            <div key={i} className="p-2 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 rounded border border-slate-100 dark:border-slate-700">
+                                                {ex}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const SettingsView = ({ squad, setSquad, plan, setPlan, exerciseDB, setExerciseDB, apiKey, setApiKey }) => {
+          const fileInputRef = useRef(null);
+
+          const handleExport = () => {
+            const data = {
+              squad,
+              plan,
+              exerciseDB,
+              exportDate: new Date().toISOString()
+            };
+            const jsonString = JSON.stringify(data, null, 2);
+            const blob = new Blob([jsonString], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `charlie_flight_pt_backup_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          };
+
+          const handleImport = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              try {
+                const data = JSON.parse(event.target.result);
+                if (data.squad) setSquad(data.squad);
+                if (data.plan) setPlan(data.plan);
+                if (data.exerciseDB) setExerciseDB(data.exerciseDB);
+                alert("Data imported successfully!");
+              } catch (error) {
+                alert("Error importing file. Invalid JSON format.");
+              }
+            };
+            reader.readAsText(file);
+          };
+
+          const handleReset = () => {
+              if (window.confirm("WARNING: This will wipe all roster data, history, and custom plans. This cannot be undone. Are you sure?")) {
+                  localStorage.clear();
+                  window.location.reload(); 
+              }
+          }
+
+          return (
+            <div className="space-y-6 animate-fadeIn">
+               <div className="flex items-center justify-between bg-slate-900 text-white p-6 rounded-lg shadow-md mb-6">
+                  <div>
+                      <h2 className="text-xl font-bold">Data Management</h2>
+                      <p className="text-slate-400 text-sm">Backup, Restore, and Reset</p>
+                  </div>
+                  <Settings className="text-blue-400" size={32} />
+               </div>
+
+               <Card className="p-6 space-y-6">
+                  {/* API Key Section */}
+                  <div className="space-y-2">
+                      <h3 className="font-bold text-slate-800 dark:text-white flex items-center">
+                          <Key className="mr-2 text-yellow-500" size={20} /> AI Features (Optional)
+                      </h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Enter your Gemini API Key to enable the AI Workout Generator.</p>
+                      <input 
+                        type="password" 
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder="Paste API Key here..."
+                        className="w-full p-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                  </div>
+
+                  <div className="border-t border-slate-200 dark:border-slate-700 my-4"></div>
+
+                  <div className="space-y-2">
+                      <h3 className="font-bold text-slate-800 dark:text-white flex items-center">
+                          <Download className="mr-2 text-blue-600" size={20} /> Export Data
+                      </h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Save a backup file of your entire program (Roster, History, Plans) to your device.</p>
+                      <button onClick={handleExport} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold transition-colors">
+                          Download Backup (.json)
+                      </button>
+                  </div>
+
+                  <div className="border-t border-slate-200 dark:border-slate-700 my-4"></div>
+
+                  <div className="space-y-2">
+                      <h3 className="font-bold text-slate-800 dark:text-white flex items-center">
+                          <Upload className="mr-2 text-green-600" size={20} /> Import Data
+                      </h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Restore your program from a backup file.</p>
+                      <input 
+                          type="file" 
+                          ref={fileInputRef}
+                          onChange={handleImport} 
+                          accept=".json" 
+                          className="hidden" 
+                      />
+                      <button onClick={() => fileInputRef.current.click()} className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-bold transition-colors">
+                          Upload Backup File
+                      </button>
+                  </div>
+
+                  <div className="border-t border-slate-200 dark:border-slate-700 my-4"></div>
+
+                  <div className="space-y-2">
+                      <h3 className="font-bold text-red-600 flex items-center">
+                          <Trash2 className="mr-2" size={20} /> Danger Zone
+                      </h3>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Permanently delete all local data and reset the app to factory defaults.</p>
+                      <button onClick={handleReset} className="w-full py-3 bg-red-100 hover:bg-red-200 text-red-700 border border-red-200 rounded-lg font-bold transition-colors">
+                          Factory Reset App
+                      </button>
+                  </div>
+               </Card>
+            </div>
+          );
+        };
+
+        // --- MAIN APP COMPONENT ---
+
+        function App() {
+          const [activeTab, setActiveTab] = useState('workout');
+          const [currentWeek, setCurrentWeek] = useState(1);
+          const [currentDay, setCurrentDay] = useState("Monday");
+          const [isDarkMode, setIsDarkMode] = useState(false);
+          const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || "");
+
+          useEffect(() => {
+            localStorage.setItem('gemini_api_key', apiKey);
+          }, [apiKey]);
+          
+          // Exercise DB Persistence
+          const [exerciseDB, setExerciseDB] = useState(() => {
+            const saved = localStorage.getItem('squadron_pt_exercise_db');
+            return saved ? JSON.parse(saved) : INITIAL_EXERCISE_DATABASE;
+          });
+
+          useEffect(() => {
+            localStorage.setItem('squadron_pt_exercise_db', JSON.stringify(exerciseDB));
+          }, [exerciseDB]);
+
+          // Roster Persistence
+          const [squad, setSquad] = useState(() => {
+            const saved = localStorage.getItem('squadron_pt_roster');
+            return saved ? JSON.parse(saved) : INITIAL_SQUAD;
+          });
+
+          useEffect(() => {
+            localStorage.setItem('squadron_pt_roster', JSON.stringify(squad));
+          }, [squad]);
+          
+          // Custom Plan State
+          const [plan, setPlan] = useState(() => {
+            const saved = localStorage.getItem('squadron_pt_plan_v2');
+            return saved ? JSON.parse(saved) : DEFAULT_PLAN;
+          });
+
+          useEffect(() => {
+            localStorage.setItem('squadron_pt_plan_v2', JSON.stringify(plan));
+          }, [plan]);
+
+          // Initialize current day based on real date
+          useEffect(() => {
+            const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+            const today = days[new Date().getDay()];
+            if (today !== "Sunday" && today !== "Saturday") {
+                setCurrentDay(today);
+            }
+          }, []);
+
+          const addExerciseToLibrary = (category, exerciseName) => {
+              const newDB = { ...exerciseDB };
+              if (newDB[category] && !newDB[category].includes(exerciseName)) {
+                  newDB[category] = [...newDB[category], exerciseName];
+                  setExerciseDB(newDB);
+                  alert(`Added "${exerciseName}" to ${category}`);
+              } else {
+                  alert("Exercise already exists or category invalid.");
+              }
+          };
+
+          const updateExercise = (week, day, index, field, value) => {
+            const newPlan = JSON.parse(JSON.stringify(plan));
+            newPlan[week].days[day].main[index][field] = value;
+            setPlan(newPlan);
+          };
+
+          const addExercise = (week, day) => {
+            const newPlan = JSON.parse(JSON.stringify(plan));
+            newPlan[week].days[day].main.push({
+                name: "Standard Push-ups",
+                sets: "3",
+                reps: "10",
+                rest: "60s",
+                notes: "New exercise"
+            });
+            setPlan(newPlan);
+          };
+
+          const removeExercise = (week, day, index) => {
+            if(window.confirm("Remove this exercise?")) {
+                const newPlan = JSON.parse(JSON.stringify(plan));
+                newPlan[week].days[day].main.splice(index, 1);
+                setPlan(newPlan);
+            }
+          };
+
+          const updateSectionItem = (week, day, sectionType, index, newValue) => {
+            const newPlan = JSON.parse(JSON.stringify(plan));
+            if (newPlan[week].days[day][sectionType]) {
+                newPlan[week].days[day][sectionType][index] = newValue;
+                setPlan(newPlan);
+            }
+          };
+
+          const resetPlan = () => {
+            if(window.confirm("Are you sure you want to reset all workouts to default?")) {
+                setPlan(DEFAULT_PLAN);
+            }
+          };
+
+          // --- GEMINI AI INTEGRATION ---
+          const generateAIWorkout = async (week, day, prompt) => {
+            if (!apiKey) {
+                alert("Please enter your Gemini API Key in the Data/Settings tab to use this feature.");
+                return;
+            }
+
+            const systemPrompt = `You are an expert military fitness instructor designed to generate intense, safe, and effective PT sessions for Air Force personnel.
+            
+            User Request: "${prompt}"
+            
+            Generate a workout session.
+            It MUST be a valid JSON object with the following structure:
+            {
+              "warmup": ["Exercise 1 (Time/Reps)", "Exercise 2", "Exercise 3", "Exercise 4", "Exercise 5"],
+              "main": [
+                { "name": "Exercise Name", "sets": "3", "reps": "10", "rest": "60s", "notes": "Brief instructional tip" },
+                { "name": "Exercise Name", "sets": "3", "reps": "10", "rest": "60s", "notes": "Brief instructional tip" },
+                { "name": "Exercise Name", "sets": "3", "reps": "10", "rest": "60s", "notes": "Brief instructional tip" },
+                { "name": "Exercise Name", "sets": "3", "reps": "10", "rest": "60s", "notes": "Brief instructional tip" },
+                { "name": "Exercise Name", "sets": "3", "reps": "10", "rest": "60s", "notes": "Brief instructional tip" }
+              ],
+              "cooldown": ["Stretch 1", "Stretch 2", "Stretch 3", "Stretch 4", "Stretch 5"]
+            }
+            
+            IMPORTANT:
+            - Return ONLY the raw JSON. Do not include markdown formatting (like \`\`\`json).
+            - Exercises should be standard calisthenics, running, or dumbbell/kettlebell movements appropriate for a group setting.
+            - Ensure the "main" array has between 4 and 6 exercises.
+            `;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: systemPrompt }] }]
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                let text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                // Sanitize output just in case
+                text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+                
+                const workoutData = JSON.parse(text);
+
+                // Update the plan state
+                const newPlan = JSON.parse(JSON.stringify(plan));
+                
+                // Update Warmup
+                if (workoutData.warmup && Array.isArray(workoutData.warmup)) {
+                    newPlan[week].days[day].warmup = workoutData.warmup.slice(0, 5); // Ensure limit to 5
+                }
+                
+                // Update Cooldown
+                if (workoutData.cooldown && Array.isArray(workoutData.cooldown)) {
+                    newPlan[week].days[day].cooldown = workoutData.cooldown.slice(0, 5); // Ensure limit to 5
+                }
+
+                // Update Main Event
+                if (workoutData.main && Array.isArray(workoutData.main)) {
+                    newPlan[week].days[day].main = workoutData.main;
+                }
+
+                setPlan(newPlan);
+                return true;
+
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                alert("Failed to generate workout. Check your API key and internet connection.");
+                throw error;
+            }
+          };
+
+          return (
+            <div className={isDarkMode ? 'dark' : ''}>
+              <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-sans transition-colors duration-200">
+                {/* Top Bar */}
+                <div className="bg-slate-900 text-white p-4 sticky top-0 z-10 shadow-lg">
+                  <div className="max-w-md mx-auto flex items-center justify-between">
+                      <div>
+                          <h1 className="text-xl font-bold tracking-tight">CHARLIE FLIGHT <span className="text-blue-500">PT</span></h1>
+                      </div>
+                      <div className="flex items-center gap-3">
+                          <button 
+                            onClick={() => setIsDarkMode(!isDarkMode)}
+                            className="p-2 rounded-full hover:bg-slate-800 transition-colors"
+                          >
+                            {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+                          </button>
+                          <div className="bg-blue-600 h-8 w-8 rounded-full flex items-center justify-center font-bold text-sm">
+                              AF
+                          </div>
+                      </div>
+                  </div>
+                </div>
+
+                {/* Main Content Area */}
+                <div className="max-w-md mx-auto p-4 pb-24">
+                  {activeTab === 'workout' && (
+                      <WorkoutView 
+                          week={currentWeek} 
+                          setWeek={setCurrentWeek}
+                          day={currentDay} 
+                          setDay={setCurrentDay} 
+                          plan={plan}
+                          updateExercise={updateExercise}
+                          addExercise={addExercise}
+                          removeExercise={removeExercise}
+                          updateSectionItem={updateSectionItem}
+                          resetPlan={resetPlan}
+                          onGenerateAI={generateAIWorkout}
+                          exerciseDB={exerciseDB}
+                      />
+                  )}
+                  {activeTab === 'roster' && <RosterView squad={squad} setSquad={setSquad} />}
+                  {activeTab === 'library' && <LibraryView exerciseDB={exerciseDB} addExerciseToLibrary={addExerciseToLibrary} />}
+                  {activeTab === 'mobility' && <MobilityView />}
+                  {activeTab === 'calc' && <CalculatorView squad={squad} setSquad={setSquad} />}
+                  {activeTab === 'settings' && <SettingsView squad={squad} setSquad={setSquad} plan={plan} setPlan={setPlan} exerciseDB={exerciseDB} setExerciseDB={setExerciseDB} apiKey={apiKey} setApiKey={setApiKey} />}
+                </div>
+
+                {/* Bottom Navigation */}
+                <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 shadow-lg z-20">
+                  <div className="max-w-md mx-auto flex justify-between">
+                      <TabButton 
+                          active={activeTab === 'workout'} 
+                          onClick={() => setActiveTab('workout')} 
+                          icon={Dumbbell} 
+                          label="Workout" 
+                      />
+                      <TabButton 
+                          active={activeTab === 'roster'} 
+                          onClick={() => setActiveTab('roster')} 
+                          icon={Users} 
+                          label="Roster" 
+                      />
+                      <TabButton 
+                          active={activeTab === 'library'} 
+                          onClick={() => setActiveTab('library')} 
+                          icon={List} 
+                          label="Library" 
+                      />
+                      <TabButton 
+                          active={activeTab === 'mobility'} 
+                          onClick={() => setActiveTab('mobility')} 
+                          icon={BookOpen} 
+                          label="Mobility" 
+                      />
+                      <TabButton 
+                          active={activeTab === 'calc'} 
+                          onClick={() => setActiveTab('calc')} 
+                          icon={Calculator} 
+                          label="Scores" 
+                      />
+                      <TabButton 
+                          active={activeTab === 'settings'} 
+                          onClick={() => setActiveTab('settings')} 
+                          icon={Settings} 
+                          label="Data" 
+                      />
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
